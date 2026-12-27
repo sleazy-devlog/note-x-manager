@@ -5,6 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth-server";
 import {
   DEFAULT_CHECK_LABELS,
   isMedium,
@@ -13,6 +14,7 @@ import {
 
 /** タスクを新規追加する（チェックリスト5項目も一緒に作る） */
 export async function createTask(formData: FormData) {
+  await requireAuth(); // 未ログインでは操作させない（middlewareと二重に保護）
   const title = String(formData.get("title") ?? "").trim();
   const medium = String(formData.get("medium") ?? "NOTE");
   const status = String(formData.get("status") ?? "IDEA");
@@ -38,6 +40,7 @@ export async function createTask(formData: FormData) {
 
 /** ステータスを変更する（ネタ→下書き→確認待ち→投稿済み） */
 export async function updateTaskStatus(formData: FormData) {
+  await requireAuth(); // 未ログインでは操作させない（middlewareと二重に保護）
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   if (!id || !isStatus(status)) return;
@@ -55,6 +58,7 @@ export async function updateTaskStatus(formData: FormData) {
 
 /** タスクを削除する（チェック項目・閲覧数記録もCascadeで一緒に消える） */
 export async function deleteTask(formData: FormData) {
+  await requireAuth(); // 未ログインでは操作させない（middlewareと二重に保護）
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   await prisma.task.delete({ where: { id } });
@@ -63,6 +67,7 @@ export async function deleteTask(formData: FormData) {
 
 /** チェック項目のON/OFFを切り替える */
 export async function toggleCheckItem(formData: FormData) {
+  await requireAuth(); // 未ログインでは操作させない（middlewareと二重に保護）
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   const item = await prisma.checkItem.findUnique({ where: { id } });

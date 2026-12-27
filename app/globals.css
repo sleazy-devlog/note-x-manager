@@ -497,3 +497,77 @@ body {
   gap: 6px;
   align-items: center;
 }
+
+/* ---- ログイン ---- */
+.logout-form {
+  margin-left: auto;
+}
+
+.login-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 8vh;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: linear-gradient(135deg, #ffffff 0%, var(--accent-soft) 100%);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 32px 28px;
+  box-shadow: var(--shadow-hover);
+  text-align: center;
+}
+
+.login-title {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-hint {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-error {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.login-form {
+  display: grid;
+  gap: 12px;
+}
+
+.login-input {
+  width: 100%;
+  text-align: center;
+  padding: 12px;
+  font-size: 16px;
+}
+
+.login-button {
+  width: 100%;
+  padding: 12px;
+  font-size: 15px;
+}
+
+.login-button:disabled,
+.login-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

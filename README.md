@@ -12,6 +12,7 @@ noteとXの発信タスク・閲覧数を管理する個人開発アプリ。
 - タスクの追加・ステータス変更・削除（Server Actions + PrismaでDBに保存）
 - 投稿前チェックリスト: 対象読者 / 結論一文 / 図解 / 告知文 / ハッシュタグ。新規タスクに自動で5項目が付き、ON/OFFできる
 - 閲覧数の記録: 日付付きでインプレッション・PV・スキ/いいね・コメントを手入力し、履歴と前回差分を表示（テーブル設計済み、入力UIは次ステップ）
+- パスワード認証: 環境変数 `APP_PASSWORD` でログインし、署名付きhttpOnly cookieでセッションを保持。未ログインではダッシュボードもServer Actionsも使えない
 
 ## 技術構成
 
@@ -26,12 +27,17 @@ noteとXの発信タスク・閲覧数を管理する個人開発アプリ。
 ```bash
 git pull            # 既にclone済みの場合
 npm install
-cp .env.example .env   # ローカルはそのままでOK（SQLite）
+cp .env.example .env   # .envを作る（既にある場合はAPP_PASSWORD/AUTH_SECRETの行を追記）
 npm run db:setup       # prisma generate + db push + seed（初期データ投入）
 npm run dev
 ```
 
-http://localhost:3000 でダッシュボードが開く。
+`.env` の `APP_PASSWORD`（ログイン用パスワード）と `AUTH_SECRET`（cookie署名用の秘密文字列）は、
+プレースホルダから自分の値に書き換えること。プレースホルダのまま／未設定だとログインできない
+（設定し忘れたまま公開されても誰も入れない、安全側の仕様）。
+`AUTH_SECRET` は `openssl rand -hex 32` などで生成した長いランダム文字列がおすすめ。
+
+http://localhost:3000 を開くとログイン画面が出るので、`APP_PASSWORD` を入力する。
 追加・移動・削除・チェックはDBに保存され、再読み込みしても残る。
 
 コマンド一覧:
@@ -50,13 +56,27 @@ SQLiteはファイルなので、Vercelのようなサーバーレス環境で�
 公開するときはPostgreSQLに切り替える。スキーマはDB固有の型（enum等）を使っていないので、変更は2か所だけ。
 
 1. [Neon](https://neon.tech) 等で無料プロジェクトを作り、接続文字列（`postgresql://...`）を取得
-2. `prisma/schema.prisma` の `provider = "sqlite"` を `provider = "postgresql"` に変更
-3. `.env`（本番はVercelの環境変数）の `DATABASE_URL` を接続文字列に変更
-4. `npx prisma migrate dev --name init`（または `npm run db:push`）でテーブル作成
-5. `npm run db:seed` で初期データ投入
+2. `prisma/schema.prisma` の `provider = "sqlite"` を `provider = "postgresql"` に変更してpush
+   （注意: この変更後はローカルでもPostgreSQL接続になる。ローカル開発をSQLiteに戻したい場合は
+   providerを戻すか、ローカルの `.env` の `DATABASE_URL` にもNeonの接続文字列を設定して共用する）
+3. ローカルの `.env` の `DATABASE_URL` を一時的にNeonの接続文字列にして、
+   `npm run db:push`（テーブル作成）→ `npm run db:seed`（初期データ投入）を実行
+4. VercelでGitHubリポジトリをimportし、Environment Variablesに下表の3つを登録してデプロイ
+   （`postinstall` で `prisma generate` が走るので、ビルド設定はデフォルトのままでOK）
+
+Vercelに登録する環境変数:
+
+| 変数 | 値 |
+| --- | --- |
+| `DATABASE_URL` | Neonの接続文字列（`postgresql://...?sslmode=require`） |
+| `APP_PASSWORD` | ログイン用パスワード（ローカルとは別の強いもの推奨） |
+| `AUTH_SECRET` | cookie署名用の秘密文字列（`openssl rand -hex 32` 等で生成） |
+
+`.env` ファイル自体はgitにもVercelにもアップロードしない（秘密は環境変数で渡す）。
 
 ## 開発状況
 
 - 要件定義: 完了（docs/REQUIREMENTS.md）
 - ダッシュボード: 実データ化済み（SQLite + Prisma、追加/ステータス変更/削除/チェック切替）
-- 次: 閲覧数記録の入力UI、認証、Vercel + Neonへのデプロイ
+- 認証: 実装済み（パスワード + 署名付きhttpOnly cookie、middleware + Server Actionsで保護）
+- 次: 閲覧数記録の入力UI、Neon接続とVercelへのデプロイ
