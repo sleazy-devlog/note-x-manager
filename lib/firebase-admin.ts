@@ -1,44 +1,38 @@
-// サーバー側のFirebase Admin SDK。IDトークンの検証だけに使う。
+// サーバー側でFirebaseのIDトークンを検証する。
+//
+// 当初は firebase-admin SDK を使ったが、依存チェーン（jwks-rsa → jose）の
+// ESM/CJS競合でVercel上で関数が起動しなかった。そのため、IDトークン（JWT）を
+// Googleの公開鍵（JWKS）で直接検証する方式に切り替えた。
+// 秘密鍵が不要になり、環境変数も減る（プロジェクトIDだけ）。
 //
 // 学習ポイント:
-//   ブラウザが「ログインしました」と言っても信用しない。
-//   Firebaseが発行したIDトークン（JWT）を、サーバーで署名検証して初めて
-//   「この人は本当にこのメールアドレスの持ち主だ」と確定できる。
+//   IDトークンは「Googleが署名した証明書」。サーバーはGoogleの公開鍵で
+//   署名を確かめ、発行者（iss）と宛先（aud）が自分のプロジェクトかを見る。
+//   ブラウザが送ってきたメールアドレスをそのまま信用しないのが核心。
 //
-// 必要な環境変数（秘密情報。VercelのEnvironment Variablesに登録する）:
-//   FIREBASE_ADMIN_PROJECT_ID
-//   FIREBASE_ADMIN_CLIENT_EMAIL
-//   FIREBASE_ADMIN_PRIVATE_KEY  （改行は \n の文字列として登録し、ここで戻す）
-//   ALLOWED_EMAILS              （カンマ区切りの許可メールリスト）
+// 必要な環境変数:
+//   FIREBASE_PROJECT_ID（または NEXT_PUBLIC_FIREBASE_PROJECT_ID）
+//   ALLOWED_EMAILS（カンマ区切りの許可メールリスト）
 
-import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
-function adminConfig() {
-  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.trim()
-    .replace(/^"|"$/g, "") // 貼り付け時に付いたクォートを除去
-    .replace(/\\n/g, "\n");
-  if (!projectId || !clientEmail || !privateKey) return null;
-  return { projectId, clientEmail, privateKey };
+// FirebaseのIDトークン署名に使われるGoogleの公開鍵セット
+const JWKS = createRemoteJWKSet(
+  new URL(
+    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+  ),
+);
+
+function projectId(): string | null {
+  return (
+    process.env.FIREBASE_PROJECT_ID ??
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??
+    null
+  );
 }
 
 export function isFirebaseAdminConfigured(): boolean {
-  return adminConfig() !== null;
-}
-
-let app: App | null = null;
-
-function adminApp(): App | null {
-  const cfg = adminConfig();
-  if (!cfg) return null;
-  if (!app) {
-    app = getApps().length
-      ? getApps()[0]
-      : initializeApp({ credential: cert(cfg) });
-  }
-  return app;
+  return projectId() !== null;
 }
 
 /** 許可メールリストに含まれるか（フェーズ1: 自分だけ） */
@@ -60,13 +54,17 @@ export type VerifiedUser = { uid: string; email: string };
 export async function verifyFirebaseIdToken(
   idToken: string,
 ): Promise<VerifiedUser | null> {
-  if (!idToken) return null;
+  const pid = projectId();
+  if (!pid || !idToken) return null;
   try {
-    const a = adminApp();
-    if (!a) return null;
-    const decoded = await getAuth(a).verifyIdToken(idToken);
-    if (!decoded.email || !isAllowedEmail(decoded.email)) return null;
-    return { uid: decoded.uid, email: decoded.email };
+    const { payload } = await jwtVerify(idToken, JWKS, {
+      issuer: `https://securetoken.google.com/${pid}`,
+      audience: pid,
+    });
+    const email = typeof payload.email === "string" ? payload.email : undefined;
+    const uid = typeof payload.sub === "string" ? payload.sub : undefined;
+    if (!uid || !email || !isAllowedEmail(email)) return null;
+    return { uid, email };
   } catch {
     return null;
   }
