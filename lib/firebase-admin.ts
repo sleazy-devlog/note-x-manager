@@ -17,7 +17,9 @@ import { getAuth } from "firebase-admin/auth";
 function adminConfig() {
   const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.trim()
+    .replace(/^"|"$/g, "") // 貼り付け時に付いたクォートを除去
+    .replace(/\\n/g, "\n");
   if (!projectId || !clientEmail || !privateKey) return null;
   return { projectId, clientEmail, privateKey };
 }
@@ -58,9 +60,10 @@ export type VerifiedUser = { uid: string; email: string };
 export async function verifyFirebaseIdToken(
   idToken: string,
 ): Promise<VerifiedUser | null> {
-  const a = adminApp();
-  if (!a || !idToken) return null;
+  if (!idToken) return null;
   try {
+    const a = adminApp();
+    if (!a) return null;
     const decoded = await getAuth(a).verifyIdToken(idToken);
     if (!decoded.email || !isAllowedEmail(decoded.email)) return null;
     return { uid: decoded.uid, email: decoded.email };
