@@ -339,3 +339,161 @@ body {
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.6);
 }
+
+/* ---- タスク追加フォーム ---- */
+.add-task {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+}
+
+.add-task-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.add-task-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.input {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.input:focus {
+  outline: 2px solid #f9a8d4;
+  outline-offset: 1px;
+}
+
+.input-title {
+  flex: 1 1 260px;
+}
+
+.input-small {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.btn-primary {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 20px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.88;
+}
+
+.btn-ghost,
+.btn-danger {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-ghost {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover {
+  background: #fce7f3;
+}
+
+.btn-danger {
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.btn-danger:hover {
+  background: #fee2e2;
+}
+
+/* ---- チェックリスト ---- */
+.check-details {
+  margin-top: 12px;
+}
+
+.check-details summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.check-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.check-item {
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.check-item:hover {
+  background: var(--accent-soft);
+}
+
+.check-item.is-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.check-box {
+  margin-right: 6px;
+}
+
+/* ---- カード下部の操作 ---- */
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.status-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

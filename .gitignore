@@ -6,3 +6,7 @@ out/
 .env.*.local
 *.tsbuildinfo
 next-env.d.ts
+
+# ローカルDBファイル（SQLite）
+*.db
+*.db-journal

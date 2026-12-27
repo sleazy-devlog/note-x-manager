@@ -1,99 +1,20 @@
-// ダッシュボード。データは仮データで、DB接続後にPrismaから取得する。
+// ダッシュボード。Prisma経由でDB（ローカルはSQLite）から実データを読む。
+// 追加・ステータス変更・削除・チェック切替は Server Actions（app/actions.ts）。
 
-type Medium = "note" | "X";
-type Status = "ネタ" | "下書き" | "確認待ち" | "投稿済み";
+import { prisma } from "@/lib/prisma";
+import { MEDIUMS, STATUSES } from "@/lib/constants";
+import {
+  createTask,
+  deleteTask,
+  toggleCheckItem,
+  updateTaskStatus,
+} from "./actions";
 
-type Task = {
-  id: string;
-  title: string;
-  medium: Medium;
-  status: Status;
-  checksDone: number;
-  checksTotal: number;
-  dueLabel?: string;
-  publishedUrl?: string;
-  metricsLabel?: string;
-};
+// DBの内容を常に最新で表示する（キャッシュしない）
+export const dynamic = "force-dynamic";
 
-const STATUSES: { name: Status; icon: string; hint: string }[] = [
-  { name: "ネタ", icon: "💡", hint: "これから書く" },
-  { name: "下書き", icon: "✏️", hint: "執筆中" },
-  { name: "確認待ち", icon: "👀", hint: "あなたの確認待ち" },
-  { name: "投稿済み", icon: "🎉", hint: "公開済み" },
-];
-
-// TODO: DB接続後、prisma.task.findMany() に置き換える
-const SAMPLE_TASKS: Task[] = [
-  {
-    id: "1",
-    title: "APIとは？レストランの注文で考えると一瞬でわかる",
-    medium: "note",
-    status: "投稿済み",
-    checksDone: 5,
-    checksTotal: 5,
-    publishedUrl: "https://note.com/slow_and_easy00/n/n3a5d212c57ff",
-  },
-  {
-    id: "2",
-    title: "サーバーとは？スマホとの違いで考えると一瞬でわかる",
-    medium: "note",
-    status: "下書き",
-    checksDone: 4,
-    checksTotal: 5,
-    dueLabel: "月曜 20:00 投稿予定",
-  },
-  {
-    id: "3",
-    title: "クラウドとは？他人のサーバーを借りるってどういうこと？",
-    medium: "note",
-    status: "下書き",
-    checksDone: 4,
-    checksTotal: 5,
-    dueLabel: "水曜 20:00 投稿予定",
-  },
-  {
-    id: "4",
-    title: "REST APIとは？URLと動詞でお願いする約束",
-    medium: "note",
-    status: "下書き",
-    checksDone: 4,
-    checksTotal: 5,
-    dueLabel: "金曜 20:00 投稿予定",
-  },
-  {
-    id: "5",
-    title: "JSONとは？データの受け渡しメモ",
-    medium: "note",
-    status: "ネタ",
-    checksDone: 0,
-    checksTotal: 5,
-  },
-  {
-    id: "6",
-    title: "技術トレンド投稿（候補から選択）",
-    medium: "X",
-    status: "確認待ち",
-    checksDone: 2,
-    checksTotal: 5,
-    dueLabel: "毎朝 候補提示",
-  },
-];
-
-function statusClass(status: Status): string {
-  switch (status) {
-    case "ネタ":
-      return "badge badge-idea";
-    case "下書き":
-      return "badge badge-draft";
-    case "確認待ち":
-      return "badge badge-review";
-    case "投稿済み":
-      return "badge badge-published";
-  }
-}
-
-function MediumLabel({ medium }: { medium: Medium }) {
-  return medium === "note" ? (
+function MediumLabel({ medium }: { medium: string }) {
+  return medium === "NOTE" ? (
     <span className="medium medium-note">📝 note</span>
   ) : (
     <span className="medium medium-x">𝕏 X</span>
@@ -117,12 +38,18 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
   );
 }
 
-export default function DashboardPage() {
-  const nextTask = SAMPLE_TASKS.find((t) => t.status === "確認待ち");
-  const publishedCount = SAMPLE_TASKS.filter(
-    (t) => t.status === "投稿済み",
-  ).length;
-  const activeCount = SAMPLE_TASKS.length - publishedCount;
+export default async function DashboardPage() {
+  const tasks = await prisma.task.findMany({
+    orderBy: { createdAt: "asc" },
+    include: {
+      checkItems: { orderBy: { sortOrder: "asc" } },
+      metricSnapshots: { orderBy: { recordedOn: "desc" }, take: 1 },
+    },
+  });
+
+  const nextTask = tasks.find((t) => t.status === "REVIEW");
+  const publishedCount = tasks.filter((t) => t.status === "PUBLISHED").length;
+  const activeCount = tasks.length - publishedCount;
 
   return (
     <div>
@@ -132,11 +59,11 @@ export default function DashboardPage() {
           {nextTask ? (
             <>
               <h2 className="hero-title">
-                「{nextTask.title}」の候補を選んで投稿する
+                「{nextTask.title}」を確認して進める
               </h2>
               <ProgressBar
-                done={nextTask.checksDone}
-                total={nextTask.checksTotal}
+                done={nextTask.checkItems.filter((c) => c.done).length}
+                total={nextTask.checkItems.length}
               />
             </>
           ) : (
@@ -159,50 +86,139 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      <section className="add-task">
+        <h2 className="add-task-title">➕ タスクを追加</h2>
+        <form action={createTask} className="add-task-form">
+          <input
+            name="title"
+            required
+            placeholder="タイトル（例: データベースとは？）"
+            className="input input-title"
+          />
+          <select name="medium" defaultValue="NOTE" className="input">
+            {MEDIUMS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.icon} {m.label}
+              </option>
+            ))}
+          </select>
+          <select name="status" defaultValue="IDEA" className="input">
+            {STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.icon} {s.label}
+              </option>
+            ))}
+          </select>
+          <input name="memo" placeholder="メモ（任意）" className="input" />
+          <button type="submit" className="btn-primary">
+            追加する
+          </button>
+        </form>
+      </section>
+
       <div className="board">
-        {STATUSES.map(({ name: status, icon, hint }) => {
-          const tasks = SAMPLE_TASKS.filter((t) => t.status === status);
+        {STATUSES.map((status) => {
+          const columnTasks = tasks.filter((t) => t.status === status.value);
           return (
-            <section key={status} className="column">
+            <section key={status.value} className="column">
               <h2 className="column-head">
-                <span className={statusClass(status)}>
-                  {icon} {status}
+                <span className={status.badgeClass}>
+                  {status.icon} {status.label}
                 </span>
-                <span className="count">{tasks.length}件</span>
+                <span className="count">{columnTasks.length}件</span>
               </h2>
-              <p className="column-hint">{hint}</p>
-              {tasks.length === 0 ? (
+              <p className="column-hint">{status.hint}</p>
+              {columnTasks.length === 0 ? (
                 <p className="empty">タスクはありません</p>
               ) : (
                 <ul className="task-list">
-                  {tasks.map((task) => (
-                    <li key={task.id} className="task-card">
-                      <div className="task-top">
-                        <MediumLabel medium={task.medium} />
-                        {task.dueLabel && (
-                          <span className="due">🗓 {task.dueLabel}</span>
+                  {columnTasks.map((task) => {
+                    const done = task.checkItems.filter((c) => c.done).length;
+                    const latest = task.metricSnapshots[0];
+                    return (
+                      <li key={task.id} className="task-card">
+                        <div className="task-top">
+                          <MediumLabel medium={task.medium} />
+                          {task.memo && (
+                            <span className="due">🗓 {task.memo}</span>
+                          )}
+                        </div>
+                        <p className="task-title">{task.title}</p>
+                        <ProgressBar
+                          done={done}
+                          total={task.checkItems.length}
+                        />
+                        <details className="check-details">
+                          <summary>チェックリスト</summary>
+                          <ul className="check-list">
+                            {task.checkItems.map((item) => (
+                              <li key={item.id}>
+                                <form action={toggleCheckItem}>
+                                  <input type="hidden" name="id" value={item.id} />
+                                  <button
+                                    type="submit"
+                                    className={`check-item${item.done ? " is-done" : ""}`}
+                                    aria-pressed={item.done}
+                                  >
+                                    <span className="check-box">
+                                      {item.done ? "✅" : "⬜"}
+                                    </span>
+                                    {item.label}
+                                  </button>
+                                </form>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                        {latest && (
+                          <p className="metrics">
+                            📊 PV {latest.pageViews ?? "-"} / スキ{" "}
+                            {latest.likes ?? "-"}
+                          </p>
                         )}
-                      </div>
-                      <p className="task-title">{task.title}</p>
-                      <ProgressBar
-                        done={task.checksDone}
-                        total={task.checksTotal}
-                      />
-                      {task.metricsLabel && (
-                        <p className="metrics">📊 {task.metricsLabel}</p>
-                      )}
-                      {task.publishedUrl && (
-                        <a
-                          className="published-link"
-                          href={task.publishedUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          投稿を開く →
-                        </a>
-                      )}
-                    </li>
-                  ))}
+                        {task.publishedUrl && (
+                          <a
+                            className="published-link"
+                            href={task.publishedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            投稿を開く →
+                          </a>
+                        )}
+                        <div className="task-actions">
+                          <form action={updateTaskStatus} className="status-form">
+                            <input type="hidden" name="id" value={task.id} />
+                            <select
+                              name="status"
+                              defaultValue={task.status}
+                              className="input input-small"
+                              aria-label="ステータス"
+                            >
+                              {STATUSES.map((s) => (
+                                <option key={s.value} value={s.value}>
+                                  {s.icon} {s.label}
+                                </option>
+                              ))}
+                            </select>
+                            <button type="submit" className="btn-ghost">
+                              移動
+                            </button>
+                          </form>
+                          <form action={deleteTask}>
+                            <input type="hidden" name="id" value={task.id} />
+                            <button
+                              type="submit"
+                              className="btn-danger"
+                              aria-label={`${task.title} を削除`}
+                            >
+                              削除
+                            </button>
+                          </form>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>

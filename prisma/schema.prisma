@@ -1,39 +1,37 @@
 // note-x-manager データモデル
 // 要件: docs/REQUIREMENTS.md
+//
+// ローカル開発は SQLite（ファイル1つで動く。Docker不要）で動かす。
+// 本番（Neon等のPostgreSQL）へ移行するときは:
+//   1. provider を "postgresql" に変更
+//   2. .env の DATABASE_URL を Neon の接続文字列に変更
+//   3. npx prisma migrate dev（または db push）→ npm run db:seed
+// そのため enum や @db.Date など DB 固有の型は使わず、
+// medium / status は文字列で持ち、アプリ側（lib/constants.ts）で値を管理する。
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
-enum Medium {
-  NOTE
-  X
-}
-
-enum TaskStatus {
-  IDEA // ネタ
-  DRAFT // 下書き
-  REVIEW // 確認待ち
-  PUBLISHED // 投稿済み
-}
-
 /// 発信タスク（note記事 / X投稿）
+/// medium: "NOTE" | "X"
+/// status: "IDEA"(ネタ) | "DRAFT"(下書き) | "REVIEW"(確認待ち) | "PUBLISHED"(投稿済み)
 model Task {
-  id           String     @id @default(cuid())
+  id           String    @id @default(cuid())
   title        String
-  medium       Medium
-  status       TaskStatus @default(IDEA)
+  medium       String
+  status       String    @default("IDEA")
   memo         String?
   dueDate      DateTime?
   publishedUrl String?
   publishedAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   checkItems      CheckItem[]
   metricSnapshots MetricSnapshot[]
@@ -62,7 +60,7 @@ model MetricSnapshot {
   id          String   @id @default(cuid())
   taskId      String
   task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  recordedOn  DateTime @db.Date
+  recordedOn  DateTime
   impressions Int?
   pageViews   Int?
   likes       Int?
