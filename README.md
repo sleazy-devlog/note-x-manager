@@ -18,8 +18,7 @@ noteとXの発信タスク・閲覧数を管理する個人開発アプリ。
 
 - Next.js (App Router) / TypeScript
 - Prisma（ORM）
-- ローカルDB: SQLite（`prisma/dev.db` ファイル1つ。Docker不要）
-- 本番DB想定: Neon / Prisma Postgres の無料枠（PostgreSQL）
+- DB: Neon（PostgreSQL、無料枠）。ローカル開発も本番も同じNeonに接続する
 - ホスティング想定: Vercel（無料枠は非商用。収益化が見えたら有料化を検討）
 
 ## セットアップ（ローカル）
@@ -27,7 +26,7 @@ noteとXの発信タスク・閲覧数を管理する個人開発アプリ。
 ```bash
 git pull            # 既にclone済みの場合
 npm install
-cp .env.example .env   # .envを作る（既にある場合はAPP_PASSWORD/AUTH_SECRETの行を追記）
+cp .env.example .env   # .envを作り、DATABASE_URLにNeonの接続文字列を設定する
 npm run db:setup       # prisma generate + db push + seed（初期データ投入）
 npm run dev
 ```
@@ -50,18 +49,16 @@ http://localhost:3000 を開くとログイン画面が出るので、`APP_PASSW
 | `npm run db:seed` | 初期データを投入（既存タイトルはスキップ） |
 | `npm run db:studio` | Prisma Studio（DBの中身をブラウザで見る） |
 
-## 本番（Neon等のPostgreSQL）への移行
+## 本番デプロイ（Vercel + Neon）
 
-SQLiteはファイルなので、Vercelのようなサーバーレス環境では使えない（ファイルが残らない）。
-公開するときはPostgreSQLに切り替える。スキーマはDB固有の型（enum等）を使っていないので、変更は2か所だけ。
+DBはNeon（PostgreSQL）接続済みで、ローカル開発も同じNeonを使う。
+（SQLiteはファイル保存でVercelのようなサーバーレス環境では残らないため切り替えた。
+SQLiteに戻したい場合は `prisma/schema.prisma` の provider を `"sqlite"` に戻し、
+`.env` の `DATABASE_URL` を `"file:./dev.db"` にして `npm run db:setup` を実行する。）
 
-1. [Neon](https://neon.tech) 等で無料プロジェクトを作り、接続文字列（`postgresql://...`）を取得
-2. `prisma/schema.prisma` の `provider = "sqlite"` を `provider = "postgresql"` に変更してpush
-   （注意: この変更後はローカルでもPostgreSQL接続になる。ローカル開発をSQLiteに戻したい場合は
-   providerを戻すか、ローカルの `.env` の `DATABASE_URL` にもNeonの接続文字列を設定して共用する）
-3. ローカルの `.env` の `DATABASE_URL` を一時的にNeonの接続文字列にして、
+1. ローカルの `.env` の `DATABASE_URL` にNeonの接続文字列を設定し、
    `npm run db:push`（テーブル作成）→ `npm run db:seed`（初期データ投入）を実行
-4. VercelでGitHubリポジトリをimportし、Environment Variablesに下表の3つを登録してデプロイ
+2. VercelでGitHubリポジトリをimportし、Environment Variablesに下表の3つを登録してデプロイ
    （`postinstall` で `prisma generate` が走るので、ビルド設定はデフォルトのままでOK）
 
 Vercelに登録する環境変数:
@@ -77,6 +74,6 @@ Vercelに登録する環境変数:
 ## 開発状況
 
 - 要件定義: 完了（docs/REQUIREMENTS.md）
-- ダッシュボード: 実データ化済み（SQLite + Prisma、追加/ステータス変更/削除/チェック切替）
+- ダッシュボード: 実データ化済み（Neon PostgreSQL + Prisma、追加/ステータス変更/削除/チェック切替）
 - 認証: 実装済み（パスワード + 署名付きhttpOnly cookie、middleware + Server Actionsで保護）
-- 次: 閲覧数記録の入力UI、Neon接続とVercelへのデプロイ
+- DB: Neon（PostgreSQL）へ切り替え済み。次: 閲覧数記録の入力UI、Vercelへのデプロイ

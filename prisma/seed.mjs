@@ -2,8 +2,21 @@
 // 実行: npm run db:seed
 // 何度実行しても重複しないよう、タイトルが同じタスクは作り直さない。
 import { PrismaClient } from "@prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
+import { HttpsProxyAgent } from "https-proxy-agent";
 
-const prisma = new PrismaClient();
+// アプリ本体（lib/prisma.ts）と同じくNeonサーバーレスドライバで接続する
+const proxy = process.env.https_proxy ?? process.env.HTTPS_PROXY;
+class NeonWebSocket extends ws {
+  constructor(url, protocols) {
+    super(url, protocols, proxy ? { agent: new HttpsProxyAgent(proxy) } : undefined);
+  }
+}
+neonConfig.webSocketConstructor = NeonWebSocket;
+const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL });
+const prisma = new PrismaClient({ adapter });
 
 const CHECK_LABELS = [
   "対象読者を決めた",

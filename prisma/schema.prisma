@@ -1,11 +1,11 @@
 // note-x-manager データモデル
 // 要件: docs/REQUIREMENTS.md
 //
-// ローカル開発は SQLite（ファイル1つで動く。Docker不要）で動かす。
-// 本番（Neon等のPostgreSQL）へ移行するときは:
-//   1. provider を "postgresql" に変更
-//   2. .env の DATABASE_URL を Neon の接続文字列に変更
-//   3. npx prisma migrate dev（または db push）→ npm run db:seed
+// DBは Neon（PostgreSQL）。ローカル開発も本番も同じNeonに接続する
+// （.env の DATABASE_URL にNeonの接続文字列を設定。接続文字列は秘密情報なので
+//   コードやREADMEに書かず、.env / Vercelの環境変数でのみ渡す）。
+// SQLiteに戻したい場合は provider を "sqlite" に戻し、
+// DATABASE_URL を "file:./dev.db" にして db push + seed をやり直す。
 // そのため enum や @db.Date など DB 固有の型は使わず、
 // medium / status は文字列で持ち、アプリ側（lib/constants.ts）で値を管理する。
 
@@ -14,7 +14,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
