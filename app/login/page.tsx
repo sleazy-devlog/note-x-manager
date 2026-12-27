@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { isAuthConfigured } from "@/lib/auth";
 import { isLoggedIn } from "@/lib/auth-server";
 import { login } from "../auth-actions";
+import { isFirebaseClientConfigured } from "@/lib/firebase-client";
+import GoogleLoginButton from "./google-login-button";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,13 @@ export default async function LoginPage({
           <p className="login-error" role="alert">
             認証の設定に問題があります。環境変数を確認してください。
           </p>
+        )}
+
+        {isFirebaseClientConfigured() && (
+          <>
+            <GoogleLoginButton />
+            <p className="login-divider">またはパスワードで</p>
+          </>
         )}
 
         <form action={login} className="login-form">

@@ -84,9 +84,13 @@ async function sign(payloadB64: string): Promise<string | null> {
 }
 
 /** 署名付きセッショントークンを発行する（形式: payload.署名） */
-export async function createSessionToken(): Promise<string | null> {
+export async function createSessionToken(
+  subject?: { uid: string; email: string },
+): Promise<string | null> {
   const payload = JSON.stringify({
     exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SEC,
+    // Firebaseログイン時は uid/email も入れる（フェーズ2のユーザー分離の土台）
+    ...(subject ? { uid: subject.uid, email: subject.email } : {}),
   });
   const payloadB64 = base64UrlEncode(encoder.encode(payload));
   const sig = await sign(payloadB64);
